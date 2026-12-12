@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.greeni/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.greeni-tests-*/
+.greeni-e2e*/
+
+.vercel
