@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -27,15 +27,147 @@ const nav = [
   ["Blogs", "/blog"],
   ["Contact", "/contact"],
 ];
-export function Header({ userId }: { userId?: string }) {
+
+function NavigationProgressInner() {
+  const path = usePathname(),
+    search = useSearchParams(),
+    qs = search.toString(),
+    routeKey = path + (qs ? "?" + qs : ""),
+    [pendingFrom, setPendingFrom] = useState<string | null>(null),
+    timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    function start() {
+      const from = window.location.pathname + window.location.search;
+      setPendingFrom(from);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setPendingFrom(null), 5000);
+    }
+    function onClick(e: MouseEvent) {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      )
+        return;
+      const a = (e.target as HTMLElement | null)?.closest("a");
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const raw = a.getAttribute("href") || "";
+      if (
+        !raw ||
+        raw.startsWith("#") ||
+        raw.startsWith("mailto:") ||
+        raw.startsWith("tel:")
+      )
+        return;
+      try {
+        const dest = new URL(a.href, window.location.href);
+        if (dest.origin !== window.location.origin) return;
+        if (
+          dest.pathname + dest.search ===
+          window.location.pathname + window.location.search
+        )
+          return;
+        start();
+      } catch {}
+    }
+    function onSubmit(e: SubmitEvent) {
+      const form = e.target as HTMLFormElement | null;
+      if (form && form.method.toLowerCase() === "get" && !e.defaultPrevented)
+        start();
+    }
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("submit", onSubmit, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("submit", onSubmit, true);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  return pendingFrom === routeKey ? (
+    <div className="nav-progress" aria-hidden="true" />
+  ) : null;
+}
+
+export function NavigationProgress() {
+  return (
+    <Suspense fallback={null}>
+      <NavigationProgressInner />
+    </Suspense>
+  );
+}
+
+export function CartSession({ userId }: { userId?: string }) {
+  const setUserId = useCart((s) => s.setUserId);
+  useEffect(() => {
+    setUserId(userId);
+  }, [userId, setUserId]);
+  return null;
+}
+
+export function SiteChrome({
+  footer,
+  children,
+}: {
+  footer: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const path = usePathname(),
+    isAdmin = path === "/admin" || path.startsWith("/admin/");
+  if (isAdmin) {
+    return (
+      <>
+        <NavigationProgress />
+        <main id="main">{children}</main>
+      </>
+    );
+  }
+  return (
+    <>
+      <NavigationProgress />
+      <Header />
+      <main id="main">{children}</main>
+      {footer}
+      <WhatsApp />
+    </>
+  );
+}
+
+export function Header() {
   const path = usePathname(),
     router = useRouter();
   const [panel, open] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const items = useCart((s) => s.items);
   const replace = useCart((s) => s.replace);
+  const userId = useCart((s) => s.userId);
+  const authChecked = useCart((s) => s.authChecked);
+  const setUserId = useCart((s) => s.setUserId);
   const [syncedUser, mark] = useState<string | undefined>();
+
   useEffect(() => {
+    let live = true;
+    void useCart.persist.rehydrate();
+    if (!authChecked) {
+      post<{ userId: string | null }>("me", {})
+        .then((r) => {
+          if (live) setUserId(r.userId ?? undefined);
+        })
+        .catch(() => {
+          if (live) setUserId(undefined);
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [authChecked, setUserId]);
+
+  useEffect(() => {
+    if (!authChecked) return;
     let live = true;
     async function init() {
       await useCart.persist.rehydrate();
@@ -69,7 +201,7 @@ export function Header({ userId }: { userId?: string }) {
     return () => {
       live = false;
     };
-  }, [userId, replace]);
+  }, [userId, authChecked, replace]);
   useEffect(() => {
     if (!userId || syncedUser !== userId) return;
     let queue = Promise.resolve();

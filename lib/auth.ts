@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import {
@@ -41,9 +42,10 @@ async function profile(id: string) {
     [id],
   );
 }
-export async function currentUser(): Promise<User | null> {
+export const currentUser = cache(async (): Promise<User | null> => {
+  const jar = await cookies();
   if (local) {
-    const key = (await cookies()).get("greeni_session")?.value;
+    const key = jar.get("greeni_session")?.value;
     if (!key) return null;
     const s = await one<{ user_id: string }>(
       "select user_id from dev_sessions where token_hash=$1 and expires_at>now()",
@@ -51,6 +53,7 @@ export async function currentUser(): Promise<User | null> {
     );
     return s ? await profile(s.user_id) : null;
   }
+  if (!jar.getAll().some((c) => c.name.startsWith("sb-"))) return null;
   const { data } = await (await supa()).auth.getUser();
   if (!data.user?.email || !data.user.email_confirmed_at) return null;
   const known = await profile(data.user.id);
@@ -81,7 +84,7 @@ export async function currentUser(): Promise<User | null> {
       ]);
   });
   return profile(data.user.id);
-}
+});
 async function session(id: string) {
   const key = token();
   await rows("insert into dev_sessions values($1,$2,now()+interval '7 days')", [

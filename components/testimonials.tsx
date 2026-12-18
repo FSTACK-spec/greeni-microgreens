@@ -1,10 +1,7 @@
-import { rows } from "@/lib/db";
+import { approvedTestimonials } from "@/lib/public-data";
 import { demo } from "@/lib/env";
 export async function Testimonials() {
-  const reviews = await rows<{ rating: number; body: string; name: string }>(
-    "select r.rating,r.body,p.name from reviews r join products p on p.id=r.product_id where r.approved and p.active and ($1 or not p.demo) order by r.updated_at desc limit 3",
-    [demo],
-  );
+  const reviews = await approvedTestimonials();
   if (!reviews.length && !demo) return null;
   return (
     <section className="wrap section">

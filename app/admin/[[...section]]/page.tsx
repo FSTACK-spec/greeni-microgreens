@@ -1,11 +1,12 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { currentUser } from "@/lib/auth";
 import { one, rows } from "@/lib/db";
-import { modules, navGroups } from "@/lib/admin-schema";
+import { adminWorkspaceNav, findAdminGroup, modules } from "@/lib/admin-schema";
 import { demo } from "@/lib/env";
-import { Crumbs, Title } from "@/components/common";
+import { Title } from "@/components/common";
 import { Editor, Upload, type PickList } from "@/components/admin-editor";
 import { ActionForm } from "@/components/forms";
 import { money, lifecycle } from "@/lib/types";
@@ -138,22 +139,20 @@ async function Overview({ days }: { days: number }) {
 
   const kpis = [
     {
-      label: "Net captured revenue",
+      label: "Net revenue",
       value: money(Number(m.revenue)),
       href: "/admin/transactions",
     },
-    { label: "Orders", value: String(m.orders), href: "/admin/orders" },
+    {
+      label: "Orders",
+      value: String(m.orders),
+      href: "/admin/orders",
+      warn: Number(m.pending) > 0,
+    },
     {
       label: "Active subscriptions",
       value: String(m.subs),
       href: "/admin/subscriptions",
-    },
-    { label: "Customers", value: String(m.customers), href: "/admin/customers" },
-    {
-      label: "Pending payments",
-      value: String(m.pending),
-      href: "/admin/orders",
-      warn: Number(m.pending) > 0,
     },
     {
       label: "Low-stock packs",
@@ -163,9 +162,11 @@ async function Overview({ days }: { days: number }) {
     },
   ];
 
+  const allReady = checklist.every((c) => c.ready);
+
   return (
     <>
-      <div className="dashboard-grid admin-kpis">
+      <div className="dashboard-grid admin-kpis admin-kpis-4">
         {kpis.map((k) => (
           <Link
             key={k.label}
@@ -183,9 +184,13 @@ async function Overview({ days }: { days: number }) {
           <div>
             <h3>Store readiness</h3>
             <p className="admin-sub">
-              {demo
-                ? "Staging / development mode is active — demo items remain visible until production go-live."
-                : "Production mode is active — only non-demo items and approved policies appear on checkout."}
+              {allReady
+                ? demo
+                  ? "All 4 launch checks are complete. Turn off demo mode when switching to live checkout."
+                  : "All 4 launch checks are complete and active on the live store."
+                : demo
+                  ? "Staging mode — demo items stay visible until live launch."
+                  : "Production mode — complete every item below before accepting live orders."}
             </p>
           </div>
           <Link href="/admin/settings" className="text-link">
@@ -372,7 +377,15 @@ export default async function Admin({ params, searchParams }: Props) {
     page = Math.max(1, Number.parseInt(q.page || "1") || 1),
     term = (q.q || "").slice(0, 100);
 
-  const [badges, list, thumbRows] = await Promise.all([
+  const pickTables = spec
+    ? ["categories", "products", "blog_categories"].filter((table) =>
+        Object.values(spec.fields).some(
+          (v) => v.replace("optional-", "") === table,
+        ),
+      )
+    : [];
+
+  const [badges, list, thumbRows, ...pickResults] = await Promise.all([
     one<{
       orders: number;
       inventory: number;
@@ -390,16 +403,26 @@ export default async function Admin({ params, searchParams }: Props) {
         (select count(*)::int from reviews where not approved) reviews`,
     ),
     spec
-      ? rows(
-          `select d.*${tab === "inventory" ? ",v.sku,v.pack,d.quantity-d.reserved available" : ""} from ${spec.table} d ${tab === "inventory" ? "join product_variants v on v.id=d.variant_id" : ""} where (to_jsonb(d)::text ilike $1 ${tab === "inventory" ? "or v.sku ilike $1" : ""}) order by d.created_at desc,d.id limit 31 offset $2`,
-          ["%" + term + "%", (page - 1) * 30],
-        )
+      ? term
+        ? rows(
+            `select d.*${tab === "inventory" ? ",v.sku,v.pack,d.quantity-d.reserved available" : ""} from ${spec.table} d ${tab === "inventory" ? "join product_variants v on v.id=d.variant_id" : ""} where (to_jsonb(d)::text ilike $1 ${tab === "inventory" ? "or v.sku ilike $1" : ""}) order by d.created_at desc,d.id limit 31 offset $2`,
+            ["%" + term + "%", (page - 1) * 30],
+          )
+        : rows(
+            `select d.*${tab === "inventory" ? ",v.sku,v.pack,d.quantity-d.reserved available" : ""} from ${spec.table} d ${tab === "inventory" ? "join product_variants v on v.id=d.variant_id" : ""} order by d.created_at desc,d.id limit 31 offset $1`,
+            [(page - 1) * 30],
+          )
       : Promise.resolve([]),
     tab === "products"
       ? rows<{ product_id: string; url: string }>(
           "select distinct on (product_id) product_id, url from product_images order by product_id, position, id",
         )
-      : Promise.resolve([]),
+      : Promise.resolve([] as { product_id: string; url: string }[]),
+    ...pickTables.map((table) =>
+      rows<{ id: string; name: string }>(
+        `select id,name from ${table} order by name`,
+      ),
+    ),
   ]);
 
   const badgeCounts: Record<string, number> = {
@@ -414,102 +437,120 @@ export default async function Admin({ params, searchParams }: Props) {
   const thumbMap = new Map(thumbRows.map((t) => [t.product_id, t.url]));
 
   const picks: PickList = {};
-  if (spec)
-    for (const table of ["categories", "products", "blog_categories"])
-      if (
-        Object.values(spec.fields).some(
-          (v) => v.replace("optional-", "") === table,
-        )
-      )
-        picks[table] = await rows<{ id: string; name: string }>(
-          `select id,name from ${table} order by name`,
-        );
+  pickTables.forEach((table, idx) => {
+    picks[table] = pickResults[idx] || [];
+  });
+
+  const activeGroup = findAdminGroup(tab);
+  const groupBadge = (g: (typeof adminWorkspaceNav)[number]) =>
+    (g.badgeKeys || []).reduce((sum, k) => sum + (badgeCounts[k] || 0), 0);
 
   const visible = list.slice(0, 30);
 
   return (
-    <div className="wrap page admin-shell">
-      <Crumbs parts={[["Administration", "/admin"]]} />
-      <div className="admin-topbar">
-        <Title
-          eyebrow="FARM ADMINISTRATION"
-          title={spec?.title || "Farm overview"}
-        />
-        <div className="admin-topbar-actions">
-          <span className="admin-identity">
-            <ShieldCheck size={15} />
-            <span>{u.email}</span>
-            <span className={"admin-badge " + (demo ? "warn" : "good")}>
-              {demo ? "Staging" : "Live"}
-            </span>
-          </span>
-          <Link href="/" className="button outline admin-sm-btn">
-            View store <ExternalLink size={14} />
+    <div className="admin-frame">
+      <header className="admin-brandbar">
+        <div className="wrap admin-brandbar-in">
+          <Link href="/admin" className="admin-brand">
+            <Image
+              src="/logos/horizontal.svg"
+              alt="Greeni Microgreens"
+              width={132}
+              height={40}
+              loading="eager"
+            />
+            <span className="admin-role-tag">Admin</span>
           </Link>
-          <ActionForm op="logout" button="Sign out" to="/login" />
+          <div className="admin-topbar-actions">
+            <span className="admin-identity">
+              <ShieldCheck size={15} />
+              <span>{u.email}</span>
+              <span className={"admin-badge " + (demo ? "warn" : "good")}>
+                {demo ? "Staging" : "Live"}
+              </span>
+            </span>
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="button outline admin-sm-btn"
+            >
+              View store <ExternalLink size={14} />
+            </Link>
+            <ActionForm op="logout" button="Sign out" to="/login" />
+          </div>
         </div>
-      </div>
+      </header>
 
-      <details className="admin-mobile-drawer">
-        <summary>
-          <span>Section: {spec?.title || "Overview"}</span>
-          <small>Switch module</small>
-        </summary>
-        <div className="admin-mobile-links">
-          {navGroups.map((g) => (
-            <div key={g.title} className="admin-nav-group">
-              <div className="admin-nav-title">{g.title}</div>
-              <div className="admin-mobile-chips">
-                {g.keys.map((k) => {
-                  const label = k ? modules[k]?.title : "Overview";
-                  const count = badgeCounts[k] || 0;
-                  return (
-                    <Link
-                      key={k || "overview"}
-                      href={k ? "/admin/" + k : "/admin"}
-                      className={k === tab ? "active" : ""}
-                    >
-                      <span>{label}</span>
-                      {count > 0 && (
-                        <span className="admin-nav-badge">{count}</span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </details>
-
-      <div className="account-layout admin-layout">
-        <nav className="sidenav admin-nav" aria-label="Admin modules">
-          {navGroups.map((g) => (
-            <div key={g.title} className="admin-nav-group">
-              <div className="admin-nav-title">{g.title}</div>
-              {g.keys.map((k) => {
-                const label = k ? modules[k]?.title : "Overview";
-                const count = badgeCounts[k] || 0;
+      <div className="wrap page admin-shell">
+        <div className="admin-page-head">
+          <h1>{spec?.title || "Farm overview"}</h1>
+          {activeGroup.tabs && activeGroup.tabs.length > 1 && (
+            <nav
+              className="chips admin-subtabs"
+              aria-label={activeGroup.label + " sections"}
+            >
+              {activeGroup.tabs.map((sub) => {
+                const subCount = badgeCounts[sub.key] || 0;
                 return (
                   <Link
-                    key={k || "overview"}
-                    href={k ? "/admin/" + k : "/admin"}
-                    className={k === tab ? "active" : ""}
+                    key={sub.key}
+                    href={"/admin/" + sub.key}
+                    className={"chip " + (sub.key === tab ? "active" : "")}
                   >
-                    <span>{label}</span>
-                    {count > 0 && (
-                      <span className="admin-nav-badge">{count}</span>
+                    <span>{sub.label}</span>
+                    {subCount > 0 && (
+                      <span className="admin-subtab-count">{subCount}</span>
                     )}
                   </Link>
                 );
               })}
-            </div>
-          ))}
-          <div className="admin-nav-group">
-            <div className="admin-nav-title">Account</div>
-            <Link href="/account">Customer account</Link>
+            </nav>
+          )}
+        </div>
+
+        <details className="admin-mobile-drawer">
+          <summary>
+            <span>{activeGroup.label}</span>
+            <small>Switch section</small>
+          </summary>
+          <div className="admin-mobile-chips">
+            {adminWorkspaceNav.map((g) => {
+              const count = groupBadge(g);
+              return (
+                <Link
+                  key={g.key || "overview"}
+                  href={g.key ? "/admin/" + g.key : "/admin"}
+                  className={g.key === activeGroup.key ? "active" : ""}
+                >
+                  <span>{g.label}</span>
+                  {count > 0 && (
+                    <span className="admin-nav-badge">{count}</span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
-        </nav>
+        </details>
+
+        <div className="account-layout admin-layout">
+          <nav className="sidenav admin-nav" aria-label="Admin modules">
+            {adminWorkspaceNav.map((g) => {
+              const count = groupBadge(g);
+              return (
+                <Link
+                  key={g.key || "overview"}
+                  href={g.key ? "/admin/" + g.key : "/admin"}
+                  className={g.key === activeGroup.key ? "active" : ""}
+                >
+                  <span>{g.label}</span>
+                  {count > 0 && (
+                    <span className="admin-nav-badge">{count}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
         <div className="admin-main">
           {!spec ? (
@@ -732,15 +773,17 @@ export default async function Admin({ params, searchParams }: Props) {
                         </div>
                       )}
 
-                      <div className="admin-raw-wrap">
-                        <small className="admin-id">ID: {String(r.id)}</small>
+                      <details className="admin-raw-wrap">
+                        <summary className="admin-raw-summary">
+                          Technical details · ID {String(r.id).slice(0, 8)}
+                        </summary>
                         <div className="scroll">
                           <table>
                             <tbody>
                               {Object.entries(r)
                                 .filter(
                                   ([k]) =>
-                                    !["tracking_hash", "request_id", "id"].includes(
+                                    !["tracking_hash", "request_id"].includes(
                                       k,
                                     ),
                                 )
@@ -753,7 +796,7 @@ export default async function Admin({ params, searchParams }: Props) {
                             </tbody>
                           </table>
                         </div>
-                      </div>
+                      </details>
                     </div>
                   </details>
                 );
@@ -784,6 +827,7 @@ export default async function Admin({ params, searchParams }: Props) {
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

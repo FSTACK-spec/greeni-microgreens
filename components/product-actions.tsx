@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Plus, Minus, ShoppingBag, ArrowRight, Maximize2 } from "lucide-react";
 import type { Product } from "@/lib/types";
 import { money } from "@/lib/types";
+import { ActionForm } from "./forms";
 import { useCart, post } from "./store";
 type Variant = { id: string; pack: string; price: number; available: number };
 export function QuickAdd({ p }: { p: Product }) {
@@ -189,5 +190,25 @@ export function Gallery({
         </div>
       )}
     </div>
+  );
+}
+export function ProductReviewForm({ productId }: { productId: string }) {
+  const userId = useCart((s) => s.userId);
+  if (!userId) return null;
+  return (
+    <ActionForm
+      op="review"
+      extra={{ product_id: productId }}
+      fields={[
+        {
+          name: "rating",
+          label: "Rating out of five",
+          options: ["5", "4", "3", "2", "1"],
+        },
+        { name: "body", label: "Your experience", type: "textarea" },
+      ]}
+      button="Submit verified-purchase review"
+      success="Review submitted for moderation."
+    />
   );
 }

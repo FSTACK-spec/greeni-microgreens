@@ -289,34 +289,97 @@ export function fieldLabel(key: string) {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-export const navGroups: { title: string; keys: string[] }[] = [
+export type AdminGroup = {
+  key: string;
+  label: string;
+  badgeKeys?: string[];
+  tabs?: { key: string; label: string }[];
+};
+
+export const adminWorkspaceNav: AdminGroup[] = [
+  { key: "", label: "Overview" },
   {
-    title: "Operations",
-    keys: ["", "orders", "subscriptions", "deliveries", "customers"],
-  },
-  {
-    title: "Catalog & stock",
-    keys: ["products", "categories", "variants", "inventory", "movements"],
-  },
-  {
-    title: "Pricing & zones",
-    keys: ["coupons", "delivery-zones", "plans"],
-  },
-  {
-    title: "Enquiries & content",
-    keys: [
-      "enquiries",
-      "workshop-enquiries",
-      "contact-enquiries",
-      "workshops",
-      "blog",
-      "blog-categories",
-      "reviews",
-      "newsletter",
+    key: "orders",
+    label: "Orders",
+    badgeKeys: ["orders"],
+    tabs: [
+      { key: "orders", label: "Orders" },
+      { key: "customers", label: "Customers" },
+      { key: "transactions", label: "Payments" },
+      { key: "refunds", label: "Refunds" },
     ],
   },
   {
-    title: "Settings & finance",
-    keys: ["settings", "transactions", "refunds", "audit"],
+    key: "products",
+    label: "Products",
+    tabs: [
+      { key: "products", label: "Products" },
+      { key: "categories", label: "Categories" },
+      { key: "variants", label: "Packs & prices" },
+    ],
+  },
+  {
+    key: "inventory",
+    label: "Inventory",
+    badgeKeys: ["inventory"],
+    tabs: [
+      { key: "inventory", label: "Stock levels" },
+      { key: "movements", label: "Stock history" },
+    ],
+  },
+  {
+    key: "subscriptions",
+    label: "Subscriptions",
+    tabs: [
+      { key: "subscriptions", label: "Subscribers" },
+      { key: "deliveries", label: "Deliveries" },
+      { key: "plans", label: "Plans" },
+    ],
+  },
+  {
+    key: "enquiries",
+    label: "Enquiries",
+    badgeKeys: ["enquiries", "workshop-enquiries", "contact-enquiries"],
+    tabs: [
+      { key: "enquiries", label: "Bulk" },
+      { key: "workshop-enquiries", label: "Workshops" },
+      { key: "contact-enquiries", label: "Contact" },
+    ],
+  },
+  {
+    key: "delivery-zones",
+    label: "Delivery & Coupons",
+    tabs: [
+      { key: "delivery-zones", label: "Delivery zones" },
+      { key: "coupons", label: "Coupons" },
+    ],
+  },
+  {
+    key: "blog",
+    label: "Content & Reviews",
+    badgeKeys: ["reviews"],
+    tabs: [
+      { key: "blog", label: "Blog" },
+      { key: "blog-categories", label: "Blog categories" },
+      { key: "workshops", label: "Workshops" },
+      { key: "reviews", label: "Reviews" },
+      { key: "newsletter", label: "Newsletter" },
+    ],
+  },
+  {
+    key: "settings",
+    label: "Settings",
+    tabs: [
+      { key: "settings", label: "Store settings" },
+      { key: "audit", label: "Activity log" },
+    ],
   },
 ];
+
+export function findAdminGroup(tab: string): AdminGroup {
+  return (
+    adminWorkspaceNav.find(
+      (g) => g.key === tab || g.tabs?.some((t) => t.key === tab),
+    ) || adminWorkspaceNav[0]
+  );
+}

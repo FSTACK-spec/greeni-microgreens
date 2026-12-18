@@ -2,11 +2,9 @@ import { notFound } from "next/navigation";
 import { products } from "@/lib/catalog";
 import { rows } from "@/lib/db";
 import { Crumbs, ProductCard, SectionHead, Title } from "@/components/common";
-import { BuyBox, Gallery } from "@/components/product-actions";
+import { BuyBox, Gallery, ProductReviewForm } from "@/components/product-actions";
 import { JsonLd } from "@/components/seo";
 import { env } from "@/lib/env";
-import { currentUser } from "@/lib/auth";
-import { ActionForm } from "@/components/forms";
 type Props = { params: Promise<{ slug: string }> };
 async function get(slug: string) {
   const ps = await products();
@@ -25,7 +23,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function Product({ params }: Props) {
   const { p, ps } = await get((await params).slug);
-  const [variants, images, reviews, u] = await Promise.all([
+  const [variants, images, reviews] = await Promise.all([
     rows<{ id: string; pack: string; price: number; available: number }>(
       "select v.id,v.pack,coalesce(v.sale_price,v.price) price,i.quantity-i.reserved available from product_variants v join inventory i on i.variant_id=v.id where product_id=$1 order by v.price,v.id",
       [p.id],
@@ -38,7 +36,6 @@ export default async function Product({ params }: Props) {
       "select rating,body from reviews where product_id=$1 and approved order by created_at desc",
       [p.id],
     ),
-    currentUser(),
   ]);
   return (
     <div className="wrap page">
@@ -110,22 +107,7 @@ export default async function Product({ params }: Props) {
           ) : (
             <p>No published reviews yet.</p>
           )}
-          {u && (
-            <ActionForm
-              op="review"
-              extra={{ product_id: p.id }}
-              fields={[
-                {
-                  name: "rating",
-                  label: "Rating out of five",
-                  options: ["5", "4", "3", "2", "1"],
-                },
-                { name: "body", label: "Your experience", type: "textarea" },
-              ]}
-              button="Submit verified-purchase review"
-              success="Review submitted for moderation."
-            />
-          )}
+          <ProductReviewForm productId={p.id} />
         </section>
       </div>
       <SectionHead title="Explore more" href="/shop" cta="All products" />

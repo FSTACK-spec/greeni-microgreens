@@ -71,6 +71,10 @@ async function cart(
   };
 }
 async function run(op: string, d: Record<string, unknown>, req: Request) {
+  if (op === "me") {
+    const u = await currentUser();
+    return { userId: u?.id ?? null };
+  }
   if (
     [
       "login",
@@ -106,6 +110,10 @@ async function run(op: string, d: Record<string, unknown>, req: Request) {
       name: op === "register" ? short.parse(d.name) : undefined,
       token: String(d.token || ""),
     });
+    if (op === "login" || op === "verify") {
+      const u = await currentUser();
+      return { userId: u?.id ?? null };
+    }
     return {};
   }
   if (op === "pin") return zone(await db(), pin.parse(d.pin));
@@ -362,7 +370,7 @@ export async function POST(
     const ip = req.headers.get("x-vercel-forwarded-for") || "local";
     await limit(
       "route:" + op + ":" + digest(ip),
-      ["quote", "cart-save", "cart-merge", "pin"].includes(op)
+      ["me", "quote", "cart-save", "cart-merge", "pin"].includes(op)
         ? 300
         : op === "admin"
           ? 120

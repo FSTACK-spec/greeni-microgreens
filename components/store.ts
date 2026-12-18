@@ -5,9 +5,12 @@ import type { CartItem } from "@/lib/types";
 type Cart = {
   items: CartItem[];
   coupon: string;
+  userId?: string;
+  authChecked: boolean;
   replace: (items: CartItem[]) => void;
   set: (id: string, n: number) => void;
   setCoupon: (s: string) => void;
+  setUserId: (id?: string) => void;
   clear: () => void;
 };
 export const useCart = create<Cart>()(
@@ -15,6 +18,8 @@ export const useCart = create<Cart>()(
     (set) => ({
       items: [],
       coupon: "",
+      userId: undefined,
+      authChecked: false,
       replace: (items) => set({ items }),
       set: (id, n) =>
         set((c) => ({
@@ -24,9 +29,14 @@ export const useCart = create<Cart>()(
           ],
         })),
       setCoupon: (coupon) => set({ coupon }),
+      setUserId: (userId) => set({ userId, authChecked: true }),
       clear: () => set({ items: [], coupon: "" }),
     }),
-    { name: "greeni-bag-v1", skipHydration: true },
+    {
+      name: "greeni-bag-v1",
+      skipHydration: true,
+      partialize: (s) => ({ items: s.items, coupon: s.coupon }),
+    },
   ),
 );
 export async function post<T = Record<string, unknown>>(

@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
-import { Header, WhatsApp } from "@/components/shell";
+import { SiteChrome } from "@/components/shell";
 import { Footer } from "@/components/common";
-import { currentUser } from "@/lib/auth";
 import { demo, env } from "@/lib/env";
 const sans = localFont({
   src: "./fonts/dm-sans-normal.woff2",
@@ -40,24 +39,19 @@ export const metadata: Metadata = {
   robots: demo ? { index: false, follow: false } : undefined,
   verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
 };
-export const dynamic = "force-dynamic";
-export default async function Layout({
+export default function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const u = await currentUser(),
-    ga = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const ga = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   return (
     <html lang="en" className={sans.variable + " " + serif.variable}>
       <body>
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <Header userId={u?.id} />
-        <main id="main">{children}</main>
-        <Footer />
-        <WhatsApp />
+        <SiteChrome footer={<Footer />}>{children}</SiteChrome>
         {!demo && ga && /^G-[A-Z0-9]+$/.test(ga) && (
           <>
             <Script

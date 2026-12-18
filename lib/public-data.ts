@@ -1,5 +1,7 @@
+import { unstable_cache } from "next/cache";
 import { products } from "./catalog";
 import { rows, one } from "./db";
+import { demo, local } from "./env";
 import { faq } from "@/components/common";
 export async function allPacks() {
   const [ps, vs] = await Promise.all([
@@ -18,9 +20,25 @@ export async function allPacks() {
     vs.filter((v) => v.product_id === p.id).map((v) => ({ ...p, ...v })),
   );
 }
-export async function faqContent() {
+async function readFaq() {
   const setting = await one<{ value: string[][] }>(
     "select value from site_settings where key='faq'",
   );
   return setting?.value || faq;
 }
+export const faqContent = local
+  ? readFaq
+  : unstable_cache(readFaq, ["faq"], { revalidate: 30, tags: ["catalog"] });
+
+async function readTestimonials() {
+  return rows<{ rating: number; body: string; name: string }>(
+    "select r.rating,r.body,p.name from reviews r join products p on p.id=r.product_id where r.approved and p.active and ($1 or not p.demo) order by r.updated_at desc limit 3",
+    [demo],
+  );
+}
+export const approvedTestimonials = local
+  ? readTestimonials
+  : unstable_cache(readTestimonials, ["testimonials", demo ? "demo" : "live"], {
+      revalidate: 30,
+      tags: ["catalog"],
+    });

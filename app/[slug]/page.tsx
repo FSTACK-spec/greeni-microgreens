@@ -10,6 +10,7 @@ import {
   PlanCards,
   Title,
 } from "@/components/common";
+import { CartSession } from "@/components/shell";
 import { ActionForm, type Field } from "@/components/forms";
 import { Shopping } from "@/components/checkout";
 import { OrderView } from "@/components/order";
@@ -315,14 +316,17 @@ export default async function Page({ params, searchParams }: Props) {
         )
       : [];
     content = (
-      <Shopping
-        checkout={slug === "checkout"}
-        catalog={ps}
-        user={u}
-        addresses={addresses}
-        demo={demo}
-        localPayment={local && !gateway}
-      />
+      <>
+        <CartSession userId={u?.id} />
+        <Shopping
+          checkout={slug === "checkout"}
+          catalog={ps}
+          user={u}
+          addresses={addresses}
+          demo={demo}
+          localPayment={local && !gateway}
+        />
+      </>
     );
   }
   if (slug === "order-success")

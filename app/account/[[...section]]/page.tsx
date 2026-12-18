@@ -3,6 +3,7 @@ import { redirect, notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { rows } from "@/lib/db";
 import { Crumbs, Title } from "@/components/common";
+import { CartSession } from "@/components/shell";
 import { ActionForm, type Field } from "@/components/forms";
 import { OrderView } from "@/components/order";
 import { money, type Address } from "@/lib/types";
@@ -128,6 +129,7 @@ export default async function Account({
   );
   return (
     <div className="wrap page">
+      <CartSession userId={u.id} />
       <Crumbs parts={[["My account", "/account"]]} />
       <Title
         title={

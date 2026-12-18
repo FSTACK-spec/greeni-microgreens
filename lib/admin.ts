@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { db, type Store } from "./db";
 import { modules } from "./admin-schema";
@@ -266,4 +267,7 @@ export async function adminAction(
       ]);
     await audit(t, actor, id ? "update" : "create", mod, saved.id);
   });
+  try {
+    revalidateTag("catalog", { expire: 0 });
+  } catch {}
 }

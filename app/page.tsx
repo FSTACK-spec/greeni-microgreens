@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { JsonLd } from "@/components/seo";
 export const metadata = { alternates: { canonical: "/" } };
+export const dynamic = "force-dynamic";
 const values = [
   [Scissors, "Freshly Harvested", "Cut at the tender leaf stage"],
   [MapPin, "Locally Grown", "From our Hyderabad farm"],

@@ -6,6 +6,7 @@ import { rows, one } from "@/lib/db";
 import { demo, gateway, local } from "@/lib/env";
 import { Shopping } from "@/components/checkout";
 import { Crumbs, Title } from "@/components/common";
+import { CartSession } from "@/components/shell";
 import { money, type Address } from "@/lib/types";
 type Props = {
   params: Promise<{ slug: string }>;
@@ -43,6 +44,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
       : null;
   return (
     <div className="wrap page">
+      <CartSession userId={u?.id} />
       <Crumbs
         parts={[
           ["Subscriptions", "/subscriptions"],

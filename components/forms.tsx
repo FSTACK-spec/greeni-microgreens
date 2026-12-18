@@ -49,13 +49,19 @@ export function ActionForm({
       onSubmit={handleSubmit(async (data) => {
         setMsg("");
         try {
-          const result = await post<{ message?: string }>(op, {
+          const result = await post<{
+            message?: string;
+            userId?: string | null;
+          }>(op, {
             ...data,
             ...extra,
           });
           if (op === "logout") {
             localStorage.removeItem("greeni-cart-owner");
             useCart.getState().clear();
+            useCart.getState().setUserId(undefined);
+          } else if (op === "login" || op === "verify") {
+            useCart.getState().setUserId(result.userId ?? undefined);
           }
           setError(false);
           setMsg(result.message || success);
