@@ -17,6 +17,22 @@ const config: NextConfig = {
         ]
       : [],
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "greenimicrogreens-admin.vercel.app" }],
+        destination: "https://greenimicrogreens.vercel.app/admin",
+        permanent: false,
+      },
+      {
+        source: "/admin/:path*",
+        has: [{ type: "host", value: "greenimicrogreens-admin.vercel.app" }],
+        destination: "https://greenimicrogreens.vercel.app/admin/:path*",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {
