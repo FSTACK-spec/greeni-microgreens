@@ -234,6 +234,40 @@ export const modules: Record<string, Spec> = {
   },
 };
 export const labels: Record<string, string> = {
+  name: "Name",
+  slug: "URL slug",
+  category_id: "Category",
+  product_id: "Product",
+  summary: "Short summary",
+  description: "Description",
+  storage: "Storage guide",
+  usage: "Usage notes",
+  nutrition: "Nutrition notes",
+  featured: "Feature on homepage",
+  active: "Active / visible",
+  seo_title: "SEO title",
+  seo_description: "SEO description",
+  pack: "Pack size",
+  city: "City",
+  area: "Locality / area",
+  starts_at: "Start date & time",
+  published: "Published",
+  published_at: "Publish date & time",
+  title: "Title",
+  body: "Content",
+  image: "Image path or URL",
+  author: "Author",
+  approved: "Approved for storefront",
+  code: "Coupon code",
+  kind: "Discount type",
+  expires_at: "Expires at",
+  usage_limit: "Total usage limit",
+  per_customer: "Uses per customer",
+  capacity: "Seat capacity",
+  packs: "Packs per cycle",
+  days: "Cycle length (days)",
+  benefits: "Plan benefits",
+  status: "Status",
   price: "Price in paise",
   sale_price: "Sale price in paise",
   cap: "Maximum discount in paise",
@@ -248,3 +282,41 @@ export const labels: Record<string, string> = {
   sku: "SKU",
   pin: "PIN code",
 };
+
+export function fieldLabel(key: string) {
+  if (labels[key]) return labels[key];
+  const spaced = key.replaceAll("_", " ").replace(/\bid\b/gi, "ID");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+export const navGroups: { title: string; keys: string[] }[] = [
+  {
+    title: "Operations",
+    keys: ["", "orders", "subscriptions", "deliveries", "customers"],
+  },
+  {
+    title: "Catalog & stock",
+    keys: ["products", "categories", "variants", "inventory", "movements"],
+  },
+  {
+    title: "Pricing & zones",
+    keys: ["coupons", "delivery-zones", "plans"],
+  },
+  {
+    title: "Enquiries & content",
+    keys: [
+      "enquiries",
+      "workshop-enquiries",
+      "contact-enquiries",
+      "workshops",
+      "blog",
+      "blog-categories",
+      "reviews",
+      "newsletter",
+    ],
+  },
+  {
+    title: "Settings & finance",
+    keys: ["settings", "transactions", "refunds", "audit"],
+  },
+];
