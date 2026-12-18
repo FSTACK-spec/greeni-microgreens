@@ -1,10 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 export async function proxy(req: NextRequest) {
+  const cookies = req.cookies.getAll();
+  const hasSb = cookies.some((c) => c.name.startsWith("sb-"));
+  const hasLocal = cookies.some((c) => c.name === "greeni_session");
+  const path = req.nextUrl.pathname;
+  if (
+    (path === "/admin" || path.startsWith("/admin/")) &&
+    !hasSb &&
+    !hasLocal
+  ) {
+    const dest = req.nextUrl.clone();
+    dest.pathname = "/login";
+    dest.search = "?next=" + encodeURIComponent(path);
+    return NextResponse.redirect(dest);
+  }
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    !req.cookies.getAll().some((c) => c.name.startsWith("sb-"))
+    !hasSb
   )
     return NextResponse.next();
   let res = NextResponse.next({ request: req });
