@@ -19,7 +19,10 @@ async function open(): Promise<Database> {
     const pg = postgres(env.DATABASE_URL!, {
       ssl: "require",
       prepare: false,
-      max: 3,
+      max: 5,
+      // Supavisor transaction pooling (port 6543) stalls on pipelined queries over one socket.
+      max_pipeline: 1,
+      connect_timeout: 15,
       idle_timeout: 15,
     });
     const wrap = (client: Pick<typeof pg, "unsafe">): Store => ({
