@@ -31,7 +31,7 @@ const config: NextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "frame-ancestors 'self' https://code-by-suraj.vercel.app http://localhost:3005 http://localhost:4000; object-src 'none'; base-uri 'self'; form-action 'self'",
+              "frame-ancestors 'self' https://fstack-portfolio.vercel.app http://localhost:3005 http://localhost:4000; object-src 'none'; base-uri 'self'; form-action 'self'",
           },
         ],
       },

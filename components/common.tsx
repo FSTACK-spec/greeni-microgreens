@@ -85,7 +85,7 @@ export function ProductCard({ p }: { p: Product }) {
       <Link href={"/shop/" + p.slug} className="photo">
         <Image
           src={p.image || "/images/fresh.webp"}
-          alt={p.name + " · illustrative product photograph"}
+          alt={p.demo ? p.name + " · illustrative product photograph" : p.name}
           fill
           sizes="(max-width:640px) 48vw, 23vw"
         />

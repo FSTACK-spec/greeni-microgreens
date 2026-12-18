@@ -121,11 +121,7 @@ export default async function Page({ params, searchParams }: Props) {
       <div className="two">
         <div className="prose">
           <h2>Talk to the farm</h2>
-          <p>
-            Opposite KL University, Hyderabad, Telangana.
-            <br />
-            Complete address pending confirmation.
-          </p>
+          <p>Opposite KL University, Hyderabad, Telangana.</p>
           <p>{setting?.value}</p>
           <div className="stack">
             <a className="text-link" href="tel:+918328288523">
@@ -257,8 +253,8 @@ export default async function Page({ params, searchParams }: Props) {
             ))
           ) : (
             <p>
-              Dates are pending confirmation. Send an enquiry to hear about the
-              next workshop.
+              New workshop sessions open on request. Send an enquiry to hear
+              about the next batch.
             </p>
           )}
           <a href="https://wa.me/918328288523" className="text-link">
